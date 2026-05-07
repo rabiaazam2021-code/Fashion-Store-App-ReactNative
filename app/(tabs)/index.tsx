@@ -1,98 +1,198 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { 
+  StyleSheet, 
+  Text, 
+  View, 
+  Image, 
+  FlatList, 
+  ActivityIndicator, 
+  SafeAreaView, 
+  StatusBar, 
+  TouchableOpacity 
+} from 'react-native';
+import { db } from '../../services/firebaseConfig'; 
+import { collection, getDocs } from 'firebase/firestore';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  // Products storage aur Loading state
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // Firestore se data fetch karne ka function
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, "products"));
+        const items = querySnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setProducts(items);
+      } catch (error) {
+        console.error("Firebase Fetch Error: ", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  // Jab tak data load ho raha ho
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#1A1A1A" />
+        <Text style={{ marginTop: 10, color: '#8E8E93', letterSpacing: 1 }}>
+          LOADING COLLECTION...
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      
+      {/* 1. Header Section - Premium Look */}
+      <View style={styles.header}>
+        <Text style={styles.title}>FASHION HUB</Text>
+        <View style={styles.line} />
+        <Text style={styles.subtitle}>EXCLUSIVE COLLECTION</Text>
+      </View>
+
+      {/* 2. Products List */}
+      <FlatList
+        data={products}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => (
+          <View style={styles.productCard}>
+            {/* Image Section */}
+            <Image 
+              source={{ uri: item.image || 'https://via.placeholder.com/400' }} 
+              style={styles.productImage} 
+              resizeMode="cover"
+            />
+            
+            {/* Info Section */}
+            <View style={styles.productInfo}>
+              <Text style={styles.productName}>{item.name}</Text>
+              <Text style={styles.productPrice}>Rs. {item.price}</Text>
+              
+              {/* Add to Cart Button */}
+              <TouchableOpacity 
+                style={styles.cartButton}
+                activeOpacity={0.7}
+                onPress={() => alert(`${item.name} added to cart!`)}
+              >
+                <Text style={styles.cartButtonText}>ADD TO CART</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={styles.center}>
+            <Text style={{ color: '#8E8E93' }}>No products found in Firestore.</Text>
+          </View>
+        }
+      />
+    </SafeAreaView>
   );
 }
 
+// 3. Styles - Professional & Attractive
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: '#F8F9FA', 
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  header: {
+    paddingVertical: 25,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  title: {
+    fontSize: 26,
+    fontWeight: '900',
+    letterSpacing: 6,
+    color: '#1A1A1A',
+  },
+  line: {
+    width: 30,
+    height: 2,
+    backgroundColor: '#1A1A1A',
+    marginVertical: 8,
+  },
+  subtitle: {
+    fontSize: 10,
+    color: '#8E8E93',
+    letterSpacing: 2,
+    fontWeight: '700',
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+  productCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    marginBottom: 30,
+    overflow: 'hidden',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 15,
+  },
+  productImage: {
+    width: '100%',
+    height: 350,
+    backgroundColor: '#F2F2F7',
+  },
+  productInfo: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  productName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1A1A1A',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  productPrice: {
+    fontSize: 16,
+    color: '#FF3B30', 
+    marginTop: 5,
+    fontWeight: '700',
+  },
+  cartButton: {
+    backgroundColor: '#1A1A1A',
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  cartButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 2,
   },
 });
